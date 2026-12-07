@@ -83,16 +83,26 @@ const SLOT_ENV_NAMES: Array<{ slot: number; names: string[]; role: KeyRole }> = 
  * a fast fallback to `gemini-3.5-flash`.
  */
 const MODEL_LADDERS: Record<string, string[]> = {
-  "gemini-4-hydrogen": ["gemini-3.5-flash", "gemini-3.1-flash-lite"],
-  "gemini-3.8-flash": ["gemini-3.5-flash", "gemini-3.1-flash-lite"],
-  "gemini-3.5-flash": ["gemini-3.1-flash-lite"],
-  "gemini-3.1-flash-lite": ["gemini-3.5-flash"],
+  "gemini-4-hydrogen": ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"],
+  "gemini-3.8-flash": ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash"],
+  "gemini-3.7-flash": ["gemini-3.6-flash", "gemini-3.5-flash"],
+  "gemini-3.6-flash": ["gemini-3.5-flash"],
+  "gemini-3.5-flash": ["gemini-3.6-flash", "gemini-3.1-flash-lite"],
+  "gemini-3.1-flash-lite": ["gemini-3.5-flash", "gemini-3.6-flash"],
   "gemini-3.8-flash-tts": ["gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview"],
   "gemini-3.8-flash-lite-tts": ["gemini-3.1-flash-tts-preview"],
   // The dedicated transcriber is tried first; the flash models accept inline
   // audio too, so they take over when the transcriber's quota is spent.
   "gemini-3.5-transcribe": ["gemini-3.5-flash", "gemini-3.1-flash-lite"],
 };
+
+/**
+ * Last-resort text models. When the heavy models are saturated (Google answers
+ * 503 "high demand") or their project quota is spent (429), the lite tier keeps
+ * answering, so a chat turn degrades in quality instead of failing outright.
+ * They are never used for speech output, which needs a dedicated TTS model.
+ */
+const SAFE_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
 
 /** The full ladder for a requested model, starting with the model itself. */
 export function buildModelLadder(model: string): string[] {
@@ -105,6 +115,7 @@ export function buildModelLadder(model: string): string[] {
     for (const next of MODEL_LADDERS[current] ?? []) walk(next);
   };
   walk(model);
+  if (!/tts/i.test(model)) for (const fallback of SAFE_FALLBACKS) walk(fallback);
   return ladder;
 }
 
@@ -112,13 +123,18 @@ export function buildModelLadder(model: string): string[] {
 const COOLDOWN_MS: Record<FailureKind, number> = {
   quota: 60_000,
   invalid_key: 30 * 60_000,
-  transient: 15_000,
+  transient: 8_000,
   model_unavailable: 30 * 60_000,
   bad_request: 0,
   other: 0,
 };
 const DAILY_QUOTA_COOLDOWN_MS = 15 * 60_000;
 const MAX_COOLDOWN_MS = 30 * 60_000;
+/**
+ * A 503 "high demand" spike clears in seconds, so an overloaded route is parked
+ * for at most a minute — never long enough to black out the whole pool.
+ */
+const MAX_TRANSIENT_COOLDOWN_MS = 60_000;
 const ATTEMPTS_PER_KEY = 2;
 const BACKOFF_BASE_MS = 400;
 const DEFAULT_TIMEOUT_MS = 45_000;
@@ -380,10 +396,11 @@ function recordFailure(key: GeminiKeyState, model: string, error: unknown, kind:
     return;
   }
 
-  // Transient: short cooldown, exponential per consecutive failure.
+  // Transient: short cooldown, exponential per consecutive failure, but always
+  // short enough that a demand spike cannot black out the pool.
   const scaled = Math.min(
     COOLDOWN_MS.transient * 2 ** Math.min(runtime.consecutiveFailures - 1, 4),
-    MAX_COOLDOWN_MS
+    MAX_TRANSIENT_COOLDOWN_MS
   );
   runtime.cooldownUntil = Date.now() + scaled;
 }
@@ -420,9 +437,11 @@ export function isSharedQuotaSuspected(): boolean {
 function friendlyExhaustedMessage(keys: GeminiKeyState[], ladder: string[]): string {
   const quota = keys.filter((k) => k.lastErrorKind === "quota").length;
   const invalid = keys.filter((k) => k.status === "unavailable").length;
+  const overloaded = keys.filter((k) => k.lastErrorKind === "transient").length;
   const missingModel = ladder.filter((m) => (modelOutages.get(m) ?? 0) > Date.now());
   const reasons: string[] = [];
   if (invalid) reasons.push(`${invalid} key${invalid > 1 ? "s" : ""} rejected by Google (invalid or revoked)`);
+  if (overloaded) reasons.push(`${overloaded} key${overloaded > 1 ? "s" : ""} hit provider overload (503) or a network timeout`);
   if (quota) reasons.push(`${quota} key${quota > 1 ? "s" : ""} out of quota or rate limited`);
   if (missingModel.length) reasons.push(`model unavailable: ${missingModel.join(", ")}`);
   if (!reasons.length) reasons.push("every route is cooling down after provider errors");
@@ -476,7 +495,7 @@ export async function runWithGeminiFailover<T>(
   const keys = getConfiguredKeys();
   if (!keys.length) throw new GeminiNotConfiguredError();
 
-  const ladder = options.models?.length ? options.models : ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-3.1-flash-lite"];
+  const ladder = options.models?.length ? options.models : buildModelLadder("gemini-4-hydrogen");
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const attemptsPerKey = Math.max(1, options.attemptsPerKey ?? ATTEMPTS_PER_KEY);
   const now = Date.now();
@@ -485,7 +504,13 @@ export async function runWithGeminiFailover<T>(
   for (const model of ladder) {
     if ((modelOutages.get(model) ?? 0) > now) continue;
 
-    for (const key of keys) {
+    // Quota is counted per Google project and model, and an overloaded model
+    // answers 503 for every key — both are model-wide, so a model gets at most
+    // two keys before the ladder moves on. Rotating through all five keys turned
+    // one saturated model into a minute-long wait for the user.
+    let quotaKeys = 0;
+
+    keysLoop: for (const key of keys) {
       // Google reported this model as retired/unknown: no other key can serve it.
       if ((modelOutages.get(model) ?? 0) > Date.now()) break;
       if (key.status === "unavailable") continue;
@@ -493,7 +518,9 @@ export async function runWithGeminiFailover<T>(
       if (runtime.cooldownUntil && runtime.cooldownUntil > Date.now()) continue;
       attempted = true;
 
-      for (let attempt = 1; attempt <= attemptsPerKey; attempt += 1) {
+      const keyAttempts = quotaKeys > 0 ? 1 : attemptsPerKey;
+
+      for (let attempt = 1; attempt <= keyAttempts; attempt += 1) {
         const started = Date.now();
         try {
           const ai = createClient(key.apiKey, timeoutMs);
@@ -513,11 +540,19 @@ export async function runWithGeminiFailover<T>(
 
           recordFailure(key, model, error, kind);
 
-          // A revoked key, an exhausted model or a model Google no longer
-          // serves gains nothing from an immediate retry: move on.
-          if (kind === "invalid_key" || kind === "quota" || kind === "model_unavailable") break;
+          // A revoked key is the only key-specific failure: another key may
+          // still answer. A spent quota gets one confirmation on a second key
+          // before the ladder moves on, and an overloaded model (503) is
+          // provider-wide, so it never waits on the remaining keys.
+          if (kind === "quota") {
+            quotaKeys += 1;
+            if (quotaKeys >= 2) break keysLoop;
+            break;
+          }
+          if (kind === "transient") break keysLoop;
+          if (kind === "invalid_key" || kind === "model_unavailable") break;
 
-          if (attempt < attemptsPerKey) {
+          if (attempt < keyAttempts) {
             const hinted = parseRetryDelayMs(error);
             await sleep(hinted ?? BACKOFF_BASE_MS * 2 ** (attempt - 1));
           }
