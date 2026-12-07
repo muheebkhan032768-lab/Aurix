@@ -329,21 +329,46 @@
 }
 
 .aurix-shell.is-light {
-  --d-bg: #eef4f8;
+  --d-bg: #dbe7f0;
   --d-sidebar: #ffffff;
   --d-panel: #ffffff;
-  --d-panel-2: #f2f8fb;
-  --d-border: #cfe2eb;
-  --d-border-soft: rgba(148, 184, 200, 0.5);
-  --d-text: #082430;
-  --d-muted: #4e6b7a;
-  --d-dim: #526c7b;
-  --d-cyan: #00707f;
-  --d-teal: #04705c;
+  --d-panel-2: #e9f1f8;
+  --d-border: #b2cedb;
+  --d-border-soft: rgba(116, 158, 179, 0.45);
+  --d-text: #05222e;
+  --d-muted: #385664;
+  --d-dim: #486675;
+  --d-cyan: #00697a;
+  --d-teal: #04664f;
   --d-blue: #0a63d6;
-  --d-glow: rgba(0, 153, 171, 0.12);
-  --d-glow-soft: rgba(0, 153, 171, 0.06);
-  --d-bubble: #f2f8fb;
+  --d-gold: #a07420;
+  --d-glow: rgba(0, 153, 171, 0.2);
+  --d-glow-soft: rgba(0, 153, 171, 0.09);
+  --d-bubble: #eef5f9;
+  /* Tinted canvas: electric cyan at the top, warm gold at the base. */
+  background-image:
+    radial-gradient(1200px 620px at 50% -10%, rgba(0, 172, 194, 0.22), transparent 62%),
+    radial-gradient(900px 540px at 92% 108%, rgba(212, 168, 84, 0.24), transparent 60%),
+    linear-gradient(180deg, #e8f2f9 0%, #d7e6f0 100%);
+}
+
+/* The light theme keeps the brand's deep navy navigation, so the shell never
+   reads as one flat white page while the workspace itself stays light. */
+.aurix-shell.is-light .deskmate-sidebar {
+  --d-sidebar: #07202d;
+  --d-panel: #0b2836;
+  --d-panel-2: #103546;
+  --d-border: #1d4d5f;
+  --d-border-soft: rgba(148, 199, 214, 0.18);
+  --d-text: #f2fbff;
+  --d-muted: #b6d3de;
+  --d-dim: #8fb2c0;
+  --d-cyan: #29e3f0;
+  --d-teal: #33dfb6;
+  --d-blue: #3aa0ff;
+  --d-gold: #e8c37a;
+  background-color: #07202d;
+  background-image: linear-gradient(180deg, #0a2b3a 0%, #061a25 100%);
 }
 
 .aurix-shell {

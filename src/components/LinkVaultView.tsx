@@ -511,14 +511,14 @@ export function LinkVaultView({ links, onRefreshLinks }: LinkVaultViewProps) {
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Saved links", value: links.length },
-          { label: "Favourites", value: favourites.length },
-          { label: "Categories", value: new Set(links.map((link) => link.category)).size },
-          { label: "Showing", value: filtered.length },
+          { label: "Saved links", value: links.length, accent: "border-l-cyan-500" },
+          { label: "Favourites", value: favourites.length, accent: "border-l-amber-500" },
+          { label: "Categories", value: new Set(links.map((link) => link.category)).size, accent: "border-l-emerald-500" },
+          { label: "Showing", value: filtered.length, accent: "border-l-indigo-500" },
         ].map((stat) => (
           <div
             key={stat.label}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800/80 dark:bg-[#0D1420]"
+            className={`rounded-xl border border-l-2 border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800/80 dark:bg-[#0D1420] ${stat.accent}`}
           >
             <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">{stat.label}</div>
             <div className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">{stat.value}</div>

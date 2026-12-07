@@ -201,13 +201,13 @@ export function DeskMateSidebar({ activeSection, onNavigate, mobileOpen, onClose
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[236px] shrink-0 border-r border-[var(--d-border-soft)] bg-[var(--d-sidebar)] md:block">
+      <aside className="deskmate-sidebar sticky top-0 hidden h-screen w-[236px] shrink-0 border-r border-[var(--d-border-soft)] bg-[var(--d-sidebar)] md:block">
         {content(false)}
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="h-full w-[262px] bg-[var(--d-sidebar)] border-r border-[var(--d-border)]">{content(true)}</div>
+          <div className="deskmate-sidebar h-full w-[262px] bg-[var(--d-sidebar)] border-r border-[var(--d-border)]">{content(true)}</div>
           <button type="button" aria-label="Close navigation" onClick={onCloseMobile} className="flex-1 bg-black/60" />
         </div>
       )}
