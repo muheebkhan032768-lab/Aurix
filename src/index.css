@@ -329,27 +329,51 @@
 }
 
 .aurix-shell.is-light {
-  --d-bg: #dbe7f0;
+  --d-bg: #a7c0d2;
   --d-sidebar: #ffffff;
-  --d-panel: #ffffff;
-  --d-panel-2: #e9f1f8;
-  --d-border: #b2cedb;
-  --d-border-soft: rgba(116, 158, 179, 0.45);
-  --d-text: #05222e;
-  --d-muted: #385664;
-  --d-dim: #486675;
-  --d-cyan: #00697a;
-  --d-teal: #04664f;
-  --d-blue: #0a63d6;
-  --d-gold: #a07420;
+  --d-panel: #dae7f0;
+  --d-panel-2: #c4d7e4;
+  --d-border: #82a4ba;
+  --d-border-soft: rgba(96, 141, 164, 0.5);
+  --d-text: #041d28;
+  --d-muted: #1d3a48;
+  --d-dim: #2b4b5a;
+  --d-cyan: #004e5b;
+  --d-teal: #044c3a;
+  --d-blue: #0a57c2;
+  --d-gold: #8a6416;
   --d-glow: rgba(0, 153, 171, 0.2);
   --d-glow-soft: rgba(0, 153, 171, 0.09);
   --d-bubble: #eef5f9;
   /* Tinted canvas: electric cyan at the top, warm gold at the base. */
   background-image:
-    radial-gradient(1200px 620px at 50% -10%, rgba(0, 172, 194, 0.22), transparent 62%),
-    radial-gradient(900px 540px at 92% 108%, rgba(212, 168, 84, 0.24), transparent 60%),
-    linear-gradient(180deg, #e8f2f9 0%, #d7e6f0 100%);
+    radial-gradient(1200px 620px at 50% -10%, rgba(0, 166, 190, 0.3), transparent 62%),
+    radial-gradient(900px 540px at 92% 108%, rgba(206, 160, 74, 0.3), transparent 60%),
+    linear-gradient(180deg, #b3cada 0%, #98b3c7 100%);
+}
+
+/* Light theme workspace surfaces sit a shade deeper than pure white so the
+   content area matches the navy navigation instead of going flat white. */
+.aurix-shell.is-light main .bg-white {
+  background-color: var(--d-panel);
+}
+
+/* On the deeper light canvas the mid-grey slate utilities drop under 4.5:1,
+   so they resolve to the theme's muted ink instead. */
+.aurix-shell.is-light main .text-slate-400,
+.aurix-shell.is-light main .text-slate-500,
+.aurix-shell.is-light main .text-slate-600 {
+  color: var(--d-muted);
+}
+
+.aurix-shell.is-light main .text-accent {
+  color: var(--d-cyan);
+}
+
+/* Solid accent buttons carry white labels, so they need a deeper fill than
+   the stock cyan-700 to stay above 4.5:1 on the darker canvas. */
+.aurix-shell.is-light main .bg-cyan-700 {
+  background-color: #04505c;
 }
 
 /* The light theme keeps the brand's deep navy navigation, so the shell never
